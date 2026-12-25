@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Briefcase, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const registration = location.state as { accountType?: "jobseeker" | "employer"; email?: string } | null;
+  const accountType = registration?.accountType ??
+    (localStorage.getItem("accountType") as "jobseeker" | "employer" | null) ??
+    "jobseeker";
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(registration?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -18,7 +23,7 @@ const Login = () => {
     }
 
     setError("");
-    navigate("/jobseeker/dashboard");
+    navigate(accountType === "employer" ? "/employer/dashboard" : "/jobseeker/dashboard");
   };
 
   return (
