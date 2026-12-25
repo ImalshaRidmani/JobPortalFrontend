@@ -1,0 +1,17 @@
+export const JOB_CATEGORIES = [
+  "Administration",
+  "Accounting & Finance",
+  "Customer Service",
+  "Design & Creative",
+  "Education",
+  "Engineering",
+  "Healthcare",
+  "Hospitality & Tourism",
+  "Human Resources",
+  "Information Technology",
+  "Legal",
+  "Marketing",
+  "Operations",
+  "Sales",
+  "Other",
+] as const;

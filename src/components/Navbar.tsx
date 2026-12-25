@@ -3,6 +3,15 @@ import { useState } from "react";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const isAuthenticated = Boolean(localStorage.getItem("token"));
+  const accountType = localStorage.getItem("accountType");
+  const dashboardPath = accountType === "admin"
+    ? "/admin/employer-requests"
+    : accountType === "employer"
+      ? "/employer/dashboard"
+      : accountType === "employerpending"
+        ? "/employer/company-application"
+        : "/jobseeker/dashboard";
 
   const toggleMenu = () => setIsOpen(!isOpen);
   const closeMenu = () => setIsOpen(false);
@@ -81,27 +90,36 @@ const Navbar = () => {
               </NavLink>
             ))}
 
-            <div className="ml-4 flex items-center space-x-3 border-l border-gray-200 pl-4">
+            {isAuthenticated ? (
               <NavLink
-                to="/login"
-                className={({ isActive }) =>
-                  `px-4 py-2 rounded-lg text-sm font-medium transition ${
-                    isActive
-                      ? "bg-blue-600 text-white"
-                      : "border border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
-                  }`
-                }
+                to={dashboardPath}
+                className="ml-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
               >
-                Login
+                Dashboard
               </NavLink>
+            ) : (
+              <div className="ml-4 flex items-center space-x-3 border-l border-gray-200 pl-4">
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    `px-4 py-2 rounded-lg text-sm font-medium transition ${
+                      isActive
+                        ? "bg-blue-600 text-white"
+                        : "border border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
+                    }`
+                  }
+                >
+                  Login
+                </NavLink>
 
-              <NavLink
-                to="/register"
-                className="px-4 py-2 rounded-lg bg-blue-600 text-sm font-medium text-white transition hover:bg-blue-700"
-              >
-                Register
-              </NavLink>
-            </div>
+                <NavLink
+                  to="/register"
+                  className="px-4 py-2 rounded-lg bg-blue-600 text-sm font-medium text-white transition hover:bg-blue-700"
+                >
+                  Register
+                </NavLink>
+              </div>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -137,27 +155,39 @@ const Navbar = () => {
             ))}
 
             <div className="mt-4 flex flex-col space-y-2 border-t border-gray-200 pt-4">
-              <NavLink
-                to="/login"
-                onClick={closeMenu}
-                className={({ isActive }) =>
-                  `block text-center px-4 py-2 rounded-lg font-medium transition ${
-                    isActive
-                      ? "bg-blue-600 text-white"
-                      : "border border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
-                  }`
-                }
-              >
-                Login
-              </NavLink>
+              {isAuthenticated ? (
+                <NavLink
+                  to={dashboardPath}
+                  onClick={closeMenu}
+                  className="block rounded-lg bg-blue-600 px-4 py-2 text-center font-medium text-white transition hover:bg-blue-700"
+                >
+                  Dashboard
+                </NavLink>
+              ) : (
+                <>
+                  <NavLink
+                    to="/login"
+                    onClick={closeMenu}
+                    className={({ isActive }) =>
+                      `block text-center px-4 py-2 rounded-lg font-medium transition ${
+                        isActive
+                          ? "bg-blue-600 text-white"
+                          : "border border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
+                      }`
+                    }
+                  >
+                    Login
+                  </NavLink>
 
-              <NavLink
-                to="/register"
-                onClick={closeMenu}
-                className="block text-center px-4 py-2 rounded-lg bg-blue-600 font-medium text-white transition hover:bg-blue-700"
-              >
-                Register
-              </NavLink>
+                  <NavLink
+                    to="/register"
+                    onClick={closeMenu}
+                    className="block text-center px-4 py-2 rounded-lg bg-blue-600 font-medium text-white transition hover:bg-blue-700"
+                  >
+                    Register
+                  </NavLink>
+                </>
+              )}
             </div>
           </div>
         </div>

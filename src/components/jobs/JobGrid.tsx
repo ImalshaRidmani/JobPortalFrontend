@@ -13,7 +13,8 @@ const JobGrid = ({ jobs }: Props) => {
           key={job.id}
           id={job.id}
           title={job.title}
-          company={job.company.name}
+          category={job.category}
+          company={job.companyName}
           location={job.location}
           salary={job.salary}
           description={job.description}

@@ -1,13 +1,13 @@
-import type { Company } from './Company';
-
 export interface Job {
   id: number;
   title: string;
+  category: string;
   description: string;
+  requirements: string;
   location: string;
   salary: number;
-  createdAt: string;
-  employerId: number;
-  companyId: number;
-  company: Company;
+  openDate: string;
+  endDate: string;
+  companyName: string;
+  companyLogo: string | null;
 }

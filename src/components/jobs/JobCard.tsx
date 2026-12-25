@@ -4,6 +4,7 @@ import { FaMapMarkerAlt, FaMoneyBillWave, FaBriefcase } from "react-icons/fa";
 type JobCardProps = {
   id: number;
   title: string;
+  category: string;
   company: string;
   location: string;
   salary: number;
@@ -13,6 +14,7 @@ type JobCardProps = {
 const JobCard = ({
   id,
   title,
+  category,
   company,
   location,
   salary,
@@ -42,7 +44,7 @@ const JobCard = ({
 
         <div className="flex items-center gap-2">
           <FaBriefcase />
-          <span>Full Time</span>
+          <span>{category}</span>
         </div>
 
       </div>

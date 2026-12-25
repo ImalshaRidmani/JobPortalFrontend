@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
 import {
   Bell,
   Briefcase,
   Building2,
+  CheckCircle2,
   ChevronRight,
+  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -13,21 +16,126 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { getMyCompany, getCompanyJobs } from "../../services/companyService";
+import { downloadResume } from "../../services/candidateService";
+import {
+  acceptApplication,
+  getMyApplicants,
+  rejectApplication,
+} from "../../services/jobService";
+import type { Company } from "../../types/Company";
+import type { CompanyJob, EmployerApplicant } from "../../types/Employer";
+import { getApiErrorMessage } from "../../utils/apiError";
+import { formatDate } from "../../utils/date";
 
 const EmployerDashboard = () => {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [jobs, setJobs] = useState<CompanyJob[]>([]);
+  const [applicants, setApplicants] = useState<EmployerApplicant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingApplicationId, setUpdatingApplicationId] = useState<number | null>(null);
 
-  const jobs = [
-    { title: "Senior Frontend Developer", applicants: 48, status: "Active", views: 312 },
-    { title: "Product UI/UX Designer", applicants: 31, status: "Active", views: 205 },
-    { title: "Backend Engineer", applicants: 22, status: "Paused", views: 144 },
-  ];
+  useEffect(() => {
+    let active = true;
+    const errors: string[] = [];
+
+    const loadDashboard = async () => {
+      try {
+        const data = await getMyCompany();
+        if (active) setCompany(data);
+      } catch (requestError) {
+        if (!(axios.isAxiosError(requestError) && requestError.response?.status === 404)) {
+          errors.push(getApiErrorMessage(requestError, "Unable to load company details."));
+        }
+      }
+
+      try {
+        const data = await getCompanyJobs();
+        if (active) setJobs(data);
+      } catch (requestError) {
+        errors.push(getApiErrorMessage(requestError, "Unable to load your job posts."));
+      }
+
+      try {
+        const data = await getMyApplicants();
+        if (active) setApplicants(data);
+      } catch (requestError) {
+        errors.push(getApiErrorMessage(requestError, "Unable to load applicant totals."));
+      }
+
+      if (active) {
+        if (errors.length) setError(errors.join(" "));
+        setLoading(false);
+      }
+    };
+
+    void loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const companyInitials = company?.name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase() || "CO";
+  const acceptedApplicants = applicants.filter(
+    (applicant) => applicant.status.toLowerCase() === "accepted"
+  ).length;
 
   const logout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("accountType");
     navigate("/login");
+  };
+
+  const downloadApplicantResume = async (resumeId: number) => {
+    try {
+      const resume = await downloadResume(resumeId);
+      const url = URL.createObjectURL(resume);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "applicant-resume.pdf";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to download this resume."));
+    }
+  };
+
+  const updateApplicationStatus = async (
+    applicationId: number,
+    status: "Accepted" | "Rejected"
+  ) => {
+    setUpdatingApplicationId(applicationId);
+    setError("");
+
+    try {
+      if (status === "Accepted") {
+        await acceptApplication(applicationId);
+      } else {
+        await rejectApplication(applicationId);
+      }
+
+      setApplicants((current) =>
+        current.map((applicant) =>
+          applicant.applicationId === applicationId
+            ? { ...applicant, status }
+            : applicant
+        )
+      );
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to update this application status."));
+    } finally {
+      setUpdatingApplicationId(null);
+    }
   };
 
   const sidebar = (
@@ -37,7 +145,7 @@ const EmployerDashboard = () => {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Building2 className="h-5 w-5" /></div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-gray-900">TechNova Inc.</p>
+            <p className="truncate text-sm font-semibold text-gray-900">{company?.name ?? "Set up your company"}</p>
             <p className="text-xs text-gray-500">Employer account</p>
           </div>
         </div>
@@ -47,9 +155,9 @@ const EmployerDashboard = () => {
         <Link to="/employer/dashboard" className="flex items-center gap-3 rounded-lg bg-blue-50 px-3 py-3 font-semibold text-blue-700">
           <LayoutDashboard className="h-5 w-5" /> Overview
         </Link>
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-medium text-gray-600 hover:bg-gray-50"><Briefcase className="h-5 w-5" /> My jobs</button>
+        <Link to="/employer/dashboard#job-posts" className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-medium text-gray-600 hover:bg-gray-50"><Briefcase className="h-5 w-5" /> My jobs</Link>
         <button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-medium text-gray-600 hover:bg-gray-50"><Users className="h-5 w-5" /> Candidates</button>
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-medium text-gray-600 hover:bg-gray-50"><Building2 className="h-5 w-5" /> Company profile</button>
+        <Link to="/employer/company" className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-medium text-gray-600 hover:bg-gray-50"><Building2 className="h-5 w-5" /> Company profile</Link>
       </nav>
 
       <div className="mt-auto space-y-2">
@@ -72,13 +180,13 @@ const EmployerDashboard = () => {
           <button onClick={() => setMenuOpen(true)} className="rounded-lg p-2 hover:bg-gray-100 lg:hidden" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <div>
             <p className="text-sm text-gray-500">Employer dashboard</p>
-            <p className="hidden font-semibold text-gray-900 sm:block">Good morning, TechNova</p>
+            <p className="hidden font-semibold text-gray-900 sm:block">Good morning{company ? `, ${company.name}` : ""}</p>
           </div>
           <div className="flex items-center gap-3">
             <button className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Notifications">
               <Bell className="h-5 w-5" /><span className="absolute right-2 top-2 h-2 w-2 rounded-full border border-white bg-red-500" />
             </button>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 font-bold text-white">TN</div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 font-bold text-white">{companyInitials}</div>
           </div>
         </header>
 
@@ -88,17 +196,19 @@ const EmployerDashboard = () => {
               <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">Hiring overview</h1>
               <p className="mt-1 text-gray-500">Manage openings and find your next great hire.</p>
             </div>
-            <button className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700">
+            <Link to="/employer/jobs/new" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700">
               <Plus className="h-5 w-5" /> Post a job
-            </button>
+            </Link>
           </div>
+
+          {error && <p role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
           <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              ["Active jobs", "12", "+2 this month", "text-blue-600", Briefcase],
-              ["Total applicants", "248", "+38 this week", "text-violet-600", Users],
-              ["Interviews", "18", "5 this week", "text-emerald-600", Users],
-              ["Job views", "1.8k", "+12% this month", "text-orange-600", Bell],
+              ["Job posts", loading ? "..." : String(jobs.length), "Published positions", "text-blue-600", Briefcase],
+              ["Applicants", loading ? "..." : String(applicants.length), "Across your job posts", "text-violet-600", Users],
+              ["Accepted", loading ? "..." : String(acceptedApplicants), "Successful applications", "text-emerald-600", CheckCircle2],
+              ["Company profile", loading ? "..." : company ? "Ready" : "Not set", "Company setup status", "text-orange-600", Building2],
             ].map(([label, value, detail, color, Icon]) => (
               <article key={String(label)} className="rounded-2xl border border-gray-200 bg-white p-5">
                 <div className="flex items-center justify-between">
@@ -115,17 +225,34 @@ const EmployerDashboard = () => {
             <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
               <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                 <h2 className="font-bold text-gray-900">Your job posts</h2>
-                <button className="text-sm font-semibold text-blue-600">Manage jobs</button>
+                <Link to="/employer/jobs/new" className="text-sm font-semibold text-blue-600">Post a job</Link>
               </div>
-              <div className="divide-y divide-gray-100">
-                {jobs.map((job) => (
-                  <div key={job.title} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div id="job-posts" className="divide-y divide-gray-100">
+                {loading ? (
+                  <p className="px-5 py-6 text-sm text-gray-500">Loading job posts...</p>
+                ) : jobs.length === 0 ? (
+                  <div className="px-5 py-6">
+                    <p className="text-sm text-gray-500">You have not posted any jobs yet.</p>
+                    <Link to={company ? "/employer/jobs/new" : "/employer/company"} className="mt-3 inline-block text-sm font-semibold text-blue-600">
+                      {company ? "Post your first job" : "Create your company profile"}
+                    </Link>
+                  </div>
+                ) : jobs.map((job) => (
+                  <div key={job.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-semibold text-gray-900">{job.title}</p>
-                      <p className="mt-1 text-sm text-gray-500">{job.applicants} applicants • {job.views} views</p>
+                      <p className="mt-1 text-sm text-gray-500">{job.category} · {job.location} · LKR {job.salary.toLocaleString()}</p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        Publish date: {formatDate(job.openDate)} · Deadline: {formatDate(job.endDate)}
+                      </p>
                     </div>
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${job.status === "Active" ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>{job.status}</span>
+                      <Link
+                        to={`/employer/jobs/${job.id}/edit`}
+                        className="font-semibold text-blue-600 hover:text-blue-700"
+                      >
+                        Edit
+                      </Link>
                       <ChevronRight className="h-4 w-4 text-gray-400" />
                     </div>
                   </div>
@@ -133,16 +260,78 @@ const EmployerDashboard = () => {
               </div>
             </article>
 
-            <article className="rounded-2xl bg-blue-600 p-6 text-white">
-              <p className="text-sm font-semibold text-blue-100">Hiring activity</p>
-              <p className="mt-3 text-4xl font-bold">64%</p>
-              <p className="mt-2 text-sm text-blue-100">of open roles have new applicants</p>
-              <div className="mt-6 grid grid-cols-7 items-end gap-2">
-                {[38, 52, 44, 68, 56, 82, 64].map((height, index) => (
-                  <div key={index} className="rounded-t bg-white/25" style={{ height: `${height}px` }} />
+            <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+              <div className="border-b border-gray-100 px-5 py-4">
+                <h2 className="font-bold text-gray-900">Recent applicants</h2>
+              </div>
+              <div className="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto">
+                {loading ? (
+                  <p className="p-5 text-sm text-gray-500">Loading applicants...</p>
+                ) : applicants.length === 0 ? (
+                  <p className="p-5 text-sm text-gray-500">No applications received yet.</p>
+                ) : applicants.slice(0, 5).map((applicant) => (
+                  <div key={applicant.applicationId} className="space-y-2 p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-gray-900">{applicant.applicantName}</p>
+                        <p className="truncate text-xs text-gray-500">{applicant.jobTitle}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        applicant.status.toLowerCase() === "accepted"
+                          ? "bg-green-50 text-green-700"
+                          : applicant.status.toLowerCase() === "rejected"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-blue-50 text-blue-700"
+                      }`}>
+                        {applicant.status}
+                      </span>
+                    </div>
+                    <p className="break-all text-sm text-gray-600">{applicant.applicantEmail}</p>
+                    {applicant.applicantPhoneNumber && (
+                      <p className="text-sm text-gray-600">{applicant.applicantPhoneNumber}</p>
+                    )}
+                    {applicant.coverLetter && (
+                      <p className="line-clamp-3 whitespace-pre-line text-sm text-gray-600">
+                        {applicant.coverLetter}
+                      </p>
+                    )}
+                    {applicant.resumeId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const resumeId = applicant.resumeId;
+                          if (resumeId !== null) void downloadApplicantResume(resumeId);
+                        }}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                      >
+                        <Download className="h-4 w-4" /> Download resume
+                      </button>
+                    )}
+                    {applicant.status.toLowerCase() === "applied" && (
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void updateApplicationStatus(applicant.applicationId, "Accepted")}
+                          disabled={updatingApplicationId !== null}
+                          aria-label={`Accept application from ${applicant.applicantName}`}
+                          className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {updatingApplicationId === applicant.applicationId ? "Updating..." : "Accept"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void updateApplicationStatus(applicant.applicationId, "Rejected")}
+                          disabled={updatingApplicationId !== null}
+                          aria-label={`Reject application from ${applicant.applicantName}`}
+                          className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
-              <button className="mt-6 w-full rounded-lg bg-white py-2.5 text-sm font-semibold text-blue-700">View candidate list</button>
             </article>
           </section>
         </main>

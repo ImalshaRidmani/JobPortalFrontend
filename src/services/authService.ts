@@ -15,8 +15,14 @@ export const login = async (
 
 export const register = async (
   data: RegisterRequest
-) => {
-  const response = await api.post("/auth/register", data);
+): Promise<void> => {
+  await api.post("/auth/register", data);
+};
 
-  return response.data;
+export const verifyEmail = async (email: string, code: string): Promise<void> => {
+  await api.post("/auth/verify-email", { email, code });
+};
+
+export const resendVerification = async (email: string): Promise<void> => {
+  await api.post("/auth/resend-verification", { email });
 };

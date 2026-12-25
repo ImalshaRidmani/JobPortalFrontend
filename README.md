@@ -122,6 +122,29 @@ Example endpoints:
 
 ---
 
+## 🛡️ Employer approval
+
+Employers register with a company email address and verify it before signing in
+to complete company details for administrator review. The company record is
+created only when an administrator approves the request. Pending employers can
+submit or update their application but cannot post jobs. To bootstrap the first administrator, use a trusted SQL Server
+connection to promote a verified account:
+
+```sql
+UPDATE dbo.Users
+SET Role = 'Admin'
+WHERE email = 'admin@example.com' AND EmailVerified = 1;
+```
+
+Use a dedicated verified admin account and confirm exactly one row was updated.
+Sign out and back in to issue a token with the Admin role, then review requests
+at `/admin/employer-requests`. After approval, employers can manage their
+company profile and publish jobs. Job posts require opening and end dates, and
+include a requirements section. Jobs are visible and open for applications
+only between their opening and end dates (inclusive).
+
+---
+
 ## ⚙️ Getting Started
 
 ### 1. Clone the repository
@@ -147,10 +170,11 @@ npm install
 Create a `.env` file in the project root:
 
 ```env
-VITE_API_BASE_URL=https://localhost:5001/api
+VITE_API_BASE_URL=https://localhost:7055/api
 ```
 
-> Update the URL to match your backend.
+This is the API base URL (not the Swagger UI URL). The backend's HTTPS profile
+uses port `7055`; update it if your API runs on a different address.
 
 ### 5. Start the development server
 
@@ -187,7 +211,7 @@ You can add screenshots here as the project evolves.
 * [ ] Job application system
 * [ ] Employer dashboard
 * [ ] Job Seeker dashboard
-* [ ] User profile management
+* [x] User profile management
 * [ ] Pagination
 * [ ] Resume upload
 * [ ] Email notifications

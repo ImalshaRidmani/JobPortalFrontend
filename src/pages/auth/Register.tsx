@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Briefcase, Building2, Eye, EyeOff, LockKeyhole, Mail, User } from "lucide-react";
+import { register } from "../../services/authService";
+import { getApiErrorMessage } from "../../utils/apiError";
 
 const Register = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
-  const [accountType, setAccountType] = useState("jobseeker");
+  const [role, setRole] = useState<"JobSeeker" | "Employer">("JobSeeker");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? "").trim();
@@ -26,11 +29,16 @@ const Register = () => {
     }
 
     setError("");
-    localStorage.setItem("accountType", accountType);
-    navigate("/login", {
-      state: { accountType, email },
-      replace: true,
-    });
+    setSubmitting(true);
+
+    try {
+      await register({ name, email, password, role });
+      navigate("/verify-email", { state: { email, role }, replace: true });
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to create your account. Please try again."));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -62,7 +70,9 @@ const Register = () => {
       <section className="mx-auto w-full max-w-lg rounded-3xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-sm font-semibold uppercase tracking-widest text-blue-600">Join JobPortal</p>
         <h2 className="mt-2 text-3xl font-bold text-gray-900">Create account</h2>
-        <p className="mt-2 text-gray-600">Choose how you would like to use JobPortal.</p>
+        <p className="mt-2 text-gray-600">
+          Verify your email first. Employers can then complete company details for administrator review.
+        </p>
 
         <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
           {error && (
@@ -77,9 +87,10 @@ const Register = () => {
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => setAccountType("jobseeker")}
+              onClick={() => setRole("JobSeeker")}
+              aria-pressed={role === "JobSeeker"}
               className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold transition ${
-                accountType === "jobseeker"
+                role === "JobSeeker"
                   ? "border-blue-600 bg-blue-50 text-blue-700"
                   : "border-gray-300 text-gray-600 hover:border-gray-400"
               }`}
@@ -88,9 +99,10 @@ const Register = () => {
             </button>
             <button
               type="button"
-              onClick={() => setAccountType("employer")}
+              onClick={() => setRole("Employer")}
+              aria-pressed={role === "Employer"}
               className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold transition ${
-                accountType === "employer"
+                role === "Employer"
                   ? "border-blue-600 bg-blue-50 text-blue-700"
                   : "border-gray-300 text-gray-600 hover:border-gray-400"
               }`}
@@ -111,6 +123,7 @@ const Register = () => {
               <input
                 id="register-name"
                 name="name"
+                required
                 placeholder="Your full name"
                 autoComplete="name"
                 className="h-12 w-full rounded-lg border border-gray-300 pl-11 pr-4 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -123,7 +136,7 @@ const Register = () => {
               htmlFor="register-email"
               className="mb-2 block text-sm font-semibold text-gray-700"
             >
-              Email address
+              {role === "Employer" ? "Company email address" : "Email address"}
             </label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
@@ -131,11 +144,17 @@ const Register = () => {
                 id="register-email"
                 name="email"
                 type="email"
-                placeholder="you@example.com"
+                required
+                placeholder={role === "Employer" ? "you@company.com" : "you@example.com"}
                 autoComplete="email"
                 className="h-12 w-full rounded-lg border border-gray-300 pl-11 pr-4 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
               />
             </div>
+            {role === "Employer" && (
+              <p className="mt-2 text-sm text-gray-500">
+                Use a company email address you can verify. Company details are completed after verification.
+              </p>
+            )}
           </div>
 
           <div>
@@ -151,6 +170,7 @@ const Register = () => {
                 id="register-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
+                required
                 placeholder="At least 8 characters"
                 autoComplete="new-password"
                 className="h-12 w-full rounded-lg border border-gray-300 pl-11 pr-12 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -173,9 +193,10 @@ const Register = () => {
 
           <button
             type="submit"
+            disabled={submitting}
             className="h-12 w-full rounded-lg bg-blue-600 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
           >
-            Create account
+            {submitting ? "Creating account..." : "Create account"}
           </button>
         </form>
 

@@ -1,20 +1,25 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Briefcase, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { login } from "../../services/authService";
+import { getUserFromToken } from "../../utils/jwt";
+import { getApiErrorMessage } from "../../utils/apiError";
 
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const registration = location.state as { accountType?: "jobseeker" | "employer"; email?: string } | null;
-  const accountType = registration?.accountType ??
-    (localStorage.getItem("accountType") as "jobseeker" | "employer" | null) ??
-    "jobseeker";
+  const registration = location.state as {
+    email?: string;
+    employerSetupRequired?: boolean;
+    returnTo?: string;
+  } | null;
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(registration?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!email.trim() || !password) {
@@ -23,7 +28,39 @@ const Login = () => {
     }
 
     setError("");
-    navigate(accountType === "employer" ? "/employer/dashboard" : "/jobseeker/dashboard");
+    setSubmitting(true);
+
+    try {
+      const response = await login({ email: email.trim(), password });
+      localStorage.setItem("token", response.token);
+      const user = getUserFromToken(response.token);
+      const role = user.role.toLowerCase();
+      const accountType = role === "employer"
+        ? "employer"
+        : role === "employerpending"
+          ? "employerpending"
+          : role === "admin"
+            ? "admin"
+            : "jobseeker";
+      localStorage.setItem("accountType", accountType);
+      const dashboardPath = accountType === "admin"
+        ? "/admin/employer-requests"
+        : accountType === "employer"
+          ? "/employer/dashboard"
+          : accountType === "employerpending"
+            ? "/employer/company-application"
+            : "/jobseeker/dashboard";
+      const returnTo = registration?.returnTo;
+      const destination = accountType === "jobseeker" &&
+        returnTo?.startsWith("/jobs/")
+        ? returnTo
+        : dashboardPath;
+      navigate(destination, { replace: true });
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to sign in. Please try again."));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -67,6 +104,11 @@ const Login = () => {
               {error}
             </div>
           )}
+          {registration?.employerSetupRequired && (
+            <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+              Your email is verified. Sign in to complete your company details for admin review.
+            </div>
+          )}
 
           <div>
             <label htmlFor="email" className="mb-2 block text-sm font-semibold text-gray-700">
@@ -77,6 +119,7 @@ const Login = () => {
               <input
                 id="email"
                 type="email"
+                required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
@@ -100,6 +143,7 @@ const Login = () => {
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
+                required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Enter your password"
@@ -124,9 +168,10 @@ const Login = () => {
 
           <button
             type="submit"
+            disabled={submitting}
             className="h-12 w-full rounded-lg bg-blue-600 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
           >
-            Sign in
+            {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
