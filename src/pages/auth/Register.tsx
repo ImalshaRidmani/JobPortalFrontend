@@ -26,7 +26,11 @@ const Register = () => {
     }
 
     setError("");
-    navigate(accountType === "employer" ? "/employer/dashboard" : "/jobseeker/dashboard");
+    localStorage.setItem("accountType", accountType);
+    navigate("/login", {
+      state: { accountType, email },
+      replace: true,
+    });
   };
 
   return (
